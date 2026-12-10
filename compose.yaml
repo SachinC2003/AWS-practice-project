@@ -1,0 +1,48 @@
+services:
+  client:
+    build: ./client
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: /api
+      VITE_API_PROXY_TARGET: http://server:4000
+    depends_on:
+      - server
+
+  server:
+    build: ./server
+    env_file:
+      - ./server/.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: orbit
+      DB_USER: orbit_app
+      DB_PASSWORD: local-dev-password
+      DB_SSL: "false"
+      DB_SSL_CA_FILE: ""
+    command: sh -c "npm run db:init && npm start"
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orbit
+      POSTGRES_USER: orbit_app
+      POSTGRES_PASSWORD: local-dev-password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orbit_app -d orbit"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

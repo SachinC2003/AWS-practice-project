@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AWS Practice Project
 
 This repository contains a React client and a Node.js/Express API for creating
@@ -119,3 +120,7 @@ the sign-in link on the page to log in again.
 For production, keep database passwords and JWT secrets in AWS Secrets Manager
 or Systems Manager Parameter Store and inject them at runtime; do not bake them
 into the application bundle or AMI.
+=======
+# AWS-practice-project
+Practicing the aws services with simple full stack project 
+>>>>>>> e9ad769649e6d0ed155e7e65191371bc3c665804
