@@ -1,3 +1,4 @@
+@Library("shared") _
 pipeline {
     // This agent is also the Docker host where the Compose stack is deployed.
     agent {
@@ -15,6 +16,13 @@ pipeline {
     }
 
     stages {
+        stage('Hello') {
+            steps {
+                script {
+                    hello()
+                }
+            }
+        }
         stage('Checkout') {
             steps {
                 echo 'Checking out source code....'
