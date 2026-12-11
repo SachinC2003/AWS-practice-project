@@ -8,7 +8,7 @@ pipeline {
 
         stage('Code Checkout') {
             steps {
-                echo 'Checking out code... --'
+                echo 'Checking out code... ---'
 
                 sh 'mkdir -p /home/ubuntu/project/AWS-practice-project'
 
