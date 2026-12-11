@@ -23,7 +23,7 @@ pipeline {
 
         stage('Build') {
             steps {
-                echo 'Building Docker images...'
+                echo 'Building Docker images...  --'
 
                 dir('/home/ubuntu/project/AWS-practice-project') {
                     sh '''
