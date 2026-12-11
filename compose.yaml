@@ -1,6 +1,7 @@
 services:
 
   client:
+    image: "${DOCKER_USER:?Set DOCKER_USER from dockerHubCred}/orbit-client:${IMAGE_TAG:-latest}"
     build: ./client
     ports:
       - "5173:5173"
@@ -11,6 +12,7 @@ services:
       - server
 
   server:
+    image: "${DOCKER_USER:?Set DOCKER_USER from dockerHubCred}/orbit-server:${IMAGE_TAG:-latest}"
     build: ./server
     env_file:
       - /home/ubuntu/secrets/orbit.env

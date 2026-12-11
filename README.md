@@ -1,83 +1,82 @@
-<<<<<<< HEAD
-# AWS Practice Project
+# Orbit AWS Practice Project
 
-This repository contains a React client and a Node.js/Express API for creating
-an account, signing in, and showing a profile dashboard.
+Orbit is a React/Vite client and Node.js/Express API for registration, sign-in,
+and a profile dashboard. Registration stores profile images in a private S3
+bucket. PostgreSQL stores account data, passwords are bcrypt-hashed, and the
+API returns short-lived presigned image URLs.
 
-## Application architecture
+## Current Docker Compose deployment
 
-- The React/Vite build is served by Nginx on the public-subnet frontend EC2.
-- Nginx proxies `/api` to an **internal Application Load Balancer**.
-- The internal ALB distributes requests to the two Node.js EC2 instances in the
-  private application subnets. Each instance listens on port `4000`; the ALB
-  health check uses `/health`.
-- Both API instances use the same RDS PostgreSQL database and private S3 bucket.
-- Profile images are private S3 objects. The API returns short-lived presigned
-  image URLs; passwords are bcrypt-hashed and never returned.
+The included Compose stack is a single-host practice deployment:
 
-Use two application subnets in separate Availability Zones for the internal
-ALB, and two separate database subnets for the RDS DB subnet group. RDS should
-not be installed on an EC2 instance.
+- The Vite client listens on port `5173` and proxies `/api` to the API container.
+- The API listens on port `4000` and connects to the Compose PostgreSQL service
+  named `db`.
+- PostgreSQL data persists in the `postgres_data` Docker volume.
+- The API uses the EC2 instance role for S3 access; do not put AWS access keys in
+  the environment file.
+
+Jenkins builds `orbit-client` and `orbit-server` images tagged with the Jenkins
+build number, pushes them to Docker Hub, then pulls and starts that tag on the
+Jenkins agent labeled `worker-node`. That agent must be the Docker host intended
+to run the Compose stack. Configure the Jenkins credential `dockerHubCred` as a
+Docker Hub username and access token. Create `/home/ubuntu/secrets/orbit.env` on
+that host and restrict its permissions; Jenkins reads it for Compose variable
+substitution, and the API container reads it as its environment file.
+
+For this Compose deployment, set at least these values in `orbit.env`:
+
+```env
+NODE_ENV=production
+HOST=0.0.0.0
+PORT=4000
+
+DB_HOST=db
+DB_PORT=5432
+DB_NAME=orbit
+DB_USER=orbit_app
+DB_PASSWORD=REPLACE_WITH_A_LONG_RANDOM_PASSWORD
+DB_SSL=false
+DB_SSL_CA_FILE=
+DB_POOL_MAX=5
+
+JWT_SECRET=REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_BYTES
+JWT_EXPIRES_IN=1h
+
+AWS_REGION=ap-southeast-2
+S3_BUCKET_NAME=REPLACE_WITH_YOUR_PRIVATE_BUCKET_NAME
+PROFILE_URL_EXPIRES_SECONDS=3600
+CORS_ORIGIN=http://YOUR_SERVER_PUBLIC_IP:5173
+```
+
+Use a unique random `DB_PASSWORD` and `JWT_SECRET`. The Compose client proxies
+API calls, so normal browser requests are same-origin and do not depend on CORS;
+`CORS_ORIGIN` should still match the browser-visible client origin if the API is
+called directly. If you change the client port or use a domain, update the
+published port in `compose.yaml` and this origin accordingly.
+
+The server's `DB_HOST` must be `db` for this Compose stack. The local development
+template at `server/.env.example` uses `localhost` because the API can instead
+be run directly on the developer machine.
 
 ## API
 
-- `POST /api/auth/register` - multipart form fields `username`, `password`,
+- `POST /api/auth/register` - multipart fields `username`, `password`, and
   `profilePicture`; creates an account and returns a JWT and safe profile.
-- `POST /api/auth/login` — JSON `{ "username": "...", "password": "..." }`.
-- `GET /api/me` — requires `Authorization: Bearer <token>`.
-- `GET /health` — ALB target health check.
+- `POST /api/auth/login` - JSON `{ "username": "...", "password": "..." }`.
+- `GET /api/me` - requires `Authorization: Bearer <token>`.
+- `GET /health` - API health check.
 
 Usernames are case-insensitive, 3-32 characters, and unique. Passwords must be
 at least 8 characters. Profile images must be JPEG, PNG, WebP, or GIF and no
 larger than 5 MB.
 
-## Environment and credentials
-
-Copy the templates and fill in environment-specific values:
-
-```powershell
-Copy-Item client\.env.example client\.env
-Copy-Item server\.env.example server\.env
-```
-
-`client/.env` uses `VITE_API_BASE_URL=/api`; keep this value when Nginx proxies
-the API on the same origin. Vite proxies `/api` to `localhost:4000` for local
-development.
-
-Set these server values:
-
-- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`: the RDS endpoint
-  (hostname only), port, database, and a dedicated least-privilege app account.
-- `DB_SSL=true` and `DB_SSL_CA_FILE`: enable certificate-validated TLS for RDS;
-  point this at the AWS RDS CA bundle on the EC2 instance. Leave SSL off only
-  for local PostgreSQL.
-- `JWT_SECRET`: generate a unique random value of at least 32 bytes for each
-  environment. For example:
-  `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`
-- `AWS_REGION` and `S3_BUCKET_NAME`: the bucket's region and private bucket name.
-- `CORS_ORIGIN`: the exact frontend origin if the browser calls the API
-  cross-origin. With the included same-origin Nginx proxy, it is not used by
-  normal browser requests.
-- `DB_POOL_MAX`: maximum DB connections per API instance. The default of 5
-  means up to 10 pooled connections across two instances.
-
-Do not commit `.env` files or put AWS access keys in them. Attach an EC2 instance
-profile/IAM role to **both backend EC2 instances**, with the restricted policy
-in `server/policies/profile-image-s3-policy.json` after replacing the bucket
-name. The AWS SDK uses that role automatically. For local development, use a
-named AWS CLI profile instead of putting access keys in `.env`; set
-`AWS_PROFILE` in `server/.env` to that profile name.
-
-The S3 bucket should have Block Public Access enabled. The API writes images
-with server-side encryption and grants browser access only through expiring
-presigned URLs.
-
 ## Local development
 
-1. Create a local PostgreSQL database and update `server/.env`.
-2. Configure AWS credentials locally with an AWS CLI profile and update the
-   region and bucket name in `server/.env`.
-3. Initialize the schema and start the API:
+1. Create a PostgreSQL database and update `server/.env` with `DB_HOST=localhost`.
+2. Configure AWS credentials with an AWS CLI profile, then set `AWS_PROFILE`,
+   `AWS_REGION`, and `S3_BUCKET_NAME` in `server/.env`.
+3. Start the API:
 
    ```powershell
    Set-Location server
@@ -86,7 +85,7 @@ presigned URLs.
    npm run dev
    ```
 
-4. In a second terminal, start the React client:
+4. In another terminal, start the client:
 
    ```powershell
    Set-Location client
@@ -94,33 +93,21 @@ presigned URLs.
    npm run dev
    ```
 
-Open the Vite URL shown in the terminal (usually `http://localhost:5173`).
-Creating an account stores its image in S3 and then opens the dashboard. Use
-the sign-in link on the page to log in again.
+Open the Vite URL (usually `http://localhost:5173`). The Vite development server
+proxies `/api` to `localhost:4000` by default.
 
-## AWS deployment notes
+## Alternative production AWS architecture
 
-1. Put the frontend EC2 in the public subnet. Serve the contents of
-   `client/dist` using Nginx and adapt `client/nginx.conf.example`; replace
-   `INTERNAL_BACKEND_ALB_DNS` with the internal ALB DNS name.
-2. Place the internal ALB across the two private application subnets. Its
-   listener forwards to a target group on port `4000`; use `/health` as the
-   health-check path.
-3. Place one API EC2 in each private application subnet. Install Node.js 22+,
-   deploy `server`, populate its environment from protected configuration, run
-   `npm ci` and `npm start`, and ensure the process restarts on instance reboot.
-   Run `npm run db:init` once against RDS before serving traffic.
-4. Use security-group references: internet to frontend on HTTP/HTTPS; frontend
-   EC2 to the internal ALB listener; ALB security group to API EC2 port `4000`;
-   API EC2 security group to RDS port `5432`. Do not expose the API instances or
-   RDS publicly. Restrict SSH to a trusted IP or use Systems Manager.
-5. Add an S3 Gateway VPC endpoint for private API instances where possible, and
-   enable RDS backups and Multi-AZ for a resilient deployment.
+The Jenkins Compose deployment above is separate from a scalable AWS layout.
+For production, the client can be built and served by Nginx on a public-subnet
+frontend, with `/api` proxied to an internal Application Load Balancer. The ALB
+can distribute requests across API instances in private subnets, with RDS
+PostgreSQL and a private S3 bucket. This layout requires replacing the Compose
+database with RDS configuration and deploying the static client and API through
+an AWS-specific process; the current Jenkins Compose pipeline does not create
+that infrastructure.
 
-For production, keep database passwords and JWT secrets in AWS Secrets Manager
-or Systems Manager Parameter Store and inject them at runtime; do not bake them
-into the application bundle or AMI.
-=======
-# AWS-practice-project
-Practicing the aws services with simple full stack project 
->>>>>>> e9ad769649e6d0ed155e7e65191371bc3c665804
+For the production layout, enable TLS validation for RDS, use a restricted IAM
+instance role for S3 access, keep the bucket's Block Public Access enabled, and
+store database passwords and JWT secrets in AWS Secrets Manager or Systems
+Manager Parameter Store. Do not bake secrets into images or commit `.env` files.
