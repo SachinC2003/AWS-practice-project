@@ -17,7 +17,7 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                echo 'Checking out source code...'
+                echo 'Checking out source code....'
                 git branch: 'main',
                     url: 'https://github.com/SachinC2003/AWS-practice-project.git'
             }
