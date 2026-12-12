@@ -33,7 +33,13 @@ pipeline {
 
         stage('Validate') {
             steps {
-                validation(envFile: ENV_FILE)
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerHubCred',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN'
+                )]) {
+                    validation(envFile: ENV_FILE)
+                }
             }
         }
 
