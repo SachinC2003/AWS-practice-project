@@ -75,6 +75,7 @@ pipeline {
                         envFile: ENV_FILE,
                         imageTag: IMAGE_TAG
                     )
+                }
             }
         }
     }
