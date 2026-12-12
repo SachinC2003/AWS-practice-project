@@ -69,22 +69,12 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                echo 'Pulling and deploying the tagged images on this Jenkins agent...'
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerHubCred',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
-                )]) {
-                    sh '''
-                        set -eu
-                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
-                        printf '%s' "$DOCKER_TOKEN" | docker login \
-                            --username "$DOCKER_USER" --password-stdin
-                        docker compose --env-file "$ENV_FILE" pull
-                        docker compose --env-file "$ENV_FILE" up -d --remove-orphans
-                        docker compose --env-file "$ENV_FILE" ps
-                    '''
-                }
+                script {
+                    deploy(
+                        dockerHubCred: 'dockerHubCred',
+                        envFile: ENV_FILE,
+                        imageTag: IMAGE_TAG
+                    )
             }
         }
     }
