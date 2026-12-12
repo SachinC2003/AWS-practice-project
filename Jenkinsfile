@@ -25,55 +25,38 @@ pipeline {
         }
         stage('Checkout') {
             steps {
-                echo 'Checking out source code....'
-                git branch: 'main',
-                    url: 'https://github.com/SachinC2003/AWS-practice-project.git'
+                script {
+                    clone(url: "https://github.com/SachinC2003/AWS-practice-project.git", branch: "main")
+                }
             }
         }
 
         stage('Validate') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerHubCred',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
-                )]) {
-                    sh '''
-                        docker compose --env-file "$ENV_FILE" config --quiet
-                    '''
-                }
+                validation(envFile: ENV_FILE)
             }
         }
 
         stage('Build') {
             steps {
-                echo 'Building Docker images...'
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerHubCred',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
-                )]) {
-                    sh '''
-                        docker compose --env-file "$ENV_FILE" build
-                    '''
+                script {
+                    docker_build(
+                        dockerHubCred: 'dockerHubCred',
+                        envFile: ENV_FILE,
+                        imageTag: IMAGE_TAG
+                    )
                 }
             }
         }
 
         stage('Push') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerHubCred',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
-                )]) {
-                    sh '''
-                        set -eu
-                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
-                        printf '%s' "$DOCKER_TOKEN" | docker login \
-                            --username "$DOCKER_USER" --password-stdin
-                        docker compose --env-file "$ENV_FILE" push
-                    '''
+                script {
+                    docker_push(
+                        dockerHubCred: 'dockerHubCred',
+                        envFile: ENV_FILE,
+                        imageTag: IMAGE_TAG
+                    )
                 }
             }
         }
